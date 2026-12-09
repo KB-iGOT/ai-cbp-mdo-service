@@ -37,5 +37,24 @@ class Settings(BaseSettings):
     NOTIFICATION_BASE_URL: str = ""
     ENABLE_EMAIL_NOTIFICATION: bool = False
 
+    # Learner API cache (per process)
+    LEARNER_CACHE_TTL_SECONDS: int = 14400  # 4 hours
+    LEARNER_CACHE_MAX_ENTRIES: int = 20000
+
+    # Redis (L2 cache). Leave REDIS_HOST empty to disable the Redis layer.
+    REDIS_HOST: str = ""
+    REDIS_PORT: int = 6379
+    REDIS_DB: int = 0
+    REDIS_MAX_CONNECTIONS: int = 500
+    REDIS_SOCKET_TIMEOUT_SECONDS: float = 0.2
+    REDIS_RETRY_AFTER_SECONDS: int = 5
+    LEARNER_REDIS_TTL_SECONDS: int = 14400  # 4 hours
+    # Key: {prefix}:{state}:{dept or _}:{designation}. Change the version when the stored format changes.
+    LEARNER_REDIS_KEY_PREFIX: str = "learner:cbp-plan:v1"
+
+    @property
+    def REDIS_URL(self) -> str:
+        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
+
 # Create a settings instance that can be imported by other modules
 settings = Settings()

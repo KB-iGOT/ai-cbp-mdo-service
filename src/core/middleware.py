@@ -1,47 +1,61 @@
 import time
-import logging
-from fastapi import Request
-from starlette.middleware.base import BaseHTTPMiddleware
 from .logger import logger
 
 
-class APILoggingMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        start_time = time.time()
+class APILoggingMiddleware:
+    """
+    Logs one line per HTTP request: client IP, method, path, HTTP version, status, latency.
 
-        # 1. Extract the real client IP (Handles Reverse Proxies)
-        client_ip = "unknown"
+    Pure ASGI middleware (not Starlette's BaseHTTPMiddleware): it wraps `send` to read the
+    status code instead of buffering the response through extra tasks and memory streams,
+    which keeps per-request overhead low on high-traffic endpoints.
+    """
 
-        # Check standard headers used by Nginx, AWS, Cloudflare, etc.
-        if forwarded_for := request.headers.get("x-forwarded-for"):
-            # x-forwarded-for can be a comma-separated list; the first one is the client
-            client_ip = forwarded_for.split(",")[0].strip()
-        elif real_ip := request.headers.get("x-real-ip"):
-            client_ip = real_ip.strip()
-        elif request.client:
-            # Fallback to direct TCP connection IP
-            client_ip = request.client.host
+    def __init__(self, app):
+        self.app = app
 
-        # 2. Process the request and get the response
-        response = await call_next(request)
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
 
-        # 3. Calculate processing latency
-        process_time = round((time.time() - start_time) * 1000, 2)
+        start_time = time.perf_counter()
+        status_code = 500  # reported if the app fails before sending a response
 
-        # 4. Construct log message and pass the IP inside the 'extra' parameter
-        http_version = f"HTTP/{request.scope.get('http_version', 'unknown')}"
-        log_dict = {
-            "client_ip": client_ip
-        }
-        message = (
-            f"{client_ip} | "
-            f"{request.method} | "
-            f"{request.url.path} | "
-            f"{http_version} | "
-            f"{response.status_code} | "
-            f"{process_time}ms"
-        )
+        async def send_wrapper(message):
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message["status"]
+            await send(message)
 
-        logger.info(message, extra=log_dict)
+        try:
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            process_time = round((time.perf_counter() - start_time) * 1000, 2)
+            client_ip = _client_ip(scope)
+            message = (
+                f"{client_ip} | "
+                f"{scope['method']} | "
+                f"{scope['path']} | "
+                f"HTTP/{scope.get('http_version', 'unknown')} | "
+                f"{status_code} | "
+                f"{process_time}ms"
+            )
+            logger.info(message, extra={"client_ip": client_ip})
 
-        return response
+
+def _client_ip(scope) -> str:
+    """Real client IP, honouring reverse-proxy headers (Nginx, Kong, AWS, Cloudflare)."""
+    forwarded_for = real_ip = None
+    for name, value in scope.get("headers", ()):
+        if name == b"x-forwarded-for":
+            forwarded_for = value
+        elif name == b"x-real-ip":
+            real_ip = value
+    if forwarded_for:
+        # x-forwarded-for can be a comma-separated list; the first one is the client
+        return forwarded_for.decode("latin-1").split(",")[0].strip()
+    if real_ip:
+        return real_ip.decode("latin-1").strip()
+    client = scope.get("client")
+    return client[0] if client else "unknown"
