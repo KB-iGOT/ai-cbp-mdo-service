@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core.database import Base, sessionmanager
+from .core.redis_client import redis_manager
 from .api import router
 from .core.configs import EnvironmentOption, settings
 from .core.logger import logger
@@ -27,6 +28,9 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"❌ Database initialization failed: {e}")
         raise e  # Re-raise the exception to prevent the app from starting
+
+    # Redis is optional: init() logs and continues if it is unreachable.
+    await redis_manager.init()
     
     logger.info("✅ Application startup complete")
     
@@ -35,6 +39,7 @@ async def lifespan(app: FastAPI):
     logger.info("🔻 Shutting down...")
     await sessionmanager.close()
     logger.info("🔻 DB connection closed")
+    await redis_manager.close()
 
 
 app = FastAPI(
