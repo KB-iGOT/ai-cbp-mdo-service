@@ -3,9 +3,7 @@ Learner API endpoints (consumed by the learner portal).
 Read-only and high-traffic: served from local cache -> Redis -> DB.
 """
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-
-from ...core.auth import require_role
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from ...core.logger import logger
 from ...controller.learner import learner_controller
@@ -32,7 +30,6 @@ async def get_published_cbp_plan(
         description="Department ID. Leave empty for state/ministry-level plans (department_id IS NULL).",
     ),
     designation: str = Query(..., min_length=1, max_length=255, description="Designation name (case-insensitive)"),
-    _auth: tuple = Depends(require_role(["PUBLIC"])),
 ):
     """
     Return the latest published CBP plan for the given state/centre, department and designation.

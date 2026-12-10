@@ -12,13 +12,9 @@ PLAN = b'{"state_center_id":"S1","designation_name":"Office Assistant"}'
 PARAMS = {"state_center_id": "S1", "department_id": "D1", "designation": "Office Assistant"}
 
 
-def build_app(bypass_auth: bool = True) -> FastAPI:
+def build_app() -> FastAPI:
     app = FastAPI()
     app.include_router(learner_api.router, prefix="/v1")
-    if bypass_auth:
-        route = next(r for r in app.routes if getattr(r, "path", None) == URL)
-        auth_dependency = route.dependant.dependencies[-1].call
-        app.dependency_overrides[auth_dependency] = lambda: ("user-id", "token")
     return app
 
 
@@ -99,19 +95,15 @@ def test_invalid_params_return_422(client, get_plan, params, field):
     get_plan.assert_not_awaited()
 
 
-def test_missing_token_returns_401(get_plan):
-    client = TestClient(build_app(bypass_auth=False), raise_server_exceptions=False)
-
+def test_open_api_needs_no_token(client, get_plan, mock_logger):
     response = client.get(URL, params=PARAMS)
 
-    assert response.status_code == 401
-    get_plan.assert_not_awaited()
+    assert response.status_code == 200
+    get_plan.assert_awaited_once()
 
 
-def test_invalid_token_returns_401(get_plan):
-    client = TestClient(build_app(bypass_auth=False), raise_server_exceptions=False)
-
+def test_token_header_is_ignored(client, get_plan, mock_logger):
     response = client.get(URL, params=PARAMS, headers={"x-authenticated-user-token": "not-a-jwt"})
 
-    assert response.status_code == 401
-    get_plan.assert_not_awaited()
+    assert response.status_code == 200
+    get_plan.assert_awaited_once()
