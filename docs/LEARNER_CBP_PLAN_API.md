@@ -13,11 +13,36 @@ The API is read-only and called by the Learner Portal. It is built for high traf
 | | |
 |---|---|
 | **Method** | `GET` |
-| **Endpoint** | `{{base_url}}/v1/learner/cbp-plan` |
-| **Auth** | None. The API is open; rate limiting is handled by Kong. |
+| **Service route** | `/v1/learner/cbp-plan` |
+| **Auth** | Handled by the layer in front of the service: a bearer token through Kong, or the session cookie through the UI proxy. See section 2.1. |
 | **Request body** | None. All inputs go in the query string. |
 
-### 2.1 Query parameters
+### 2.1 URL structure and access paths
+
+The API can be reached through two upstream paths, depending on the caller.
+
+| Caller | Base URL | Full endpoint |
+|---|---|---|
+| **Kong API Gateway** (backend / direct calls) | `{{host}}/api/ai/cbp` | `{{host}}/api/ai/cbp/v1/learner/cbp-plan` |
+| **UI proxy** (frontend / browser) | `{{host}}/apis/proxies/v8/ai/cbp` | `{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan` |
+
+The service itself serves routes starting with `/v1/...`. The `/api/ai/cbp` and `/apis/proxies/v8/ai/cbp` prefixes are added by Kong and the UI proxy.
+
+**Headers via Kong API Gateway**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `bearer {{token}}` |
+
+**Headers via UI proxy**
+
+| Header | Required | Value |
+|---|---|---|
+| `Cookie` | Yes | `{{cookies}}` (the learner's session cookie) |
+
+The Learner Portal should use the **UI proxy** path; the browser sends the session cookie automatically. Use the **Kong** path for backend or service-to-service calls.
+
+### 2.2 Query parameters
 
 | Parameter | Required | Type | Max length | Description |
 |---|---|---|---|---|
@@ -25,19 +50,33 @@ The API is read-only and called by the Learner Portal. It is built for high traf
 | `department_id` | No | string | 255 | Department ID of the learner. **Omit it or send it empty** for a state/center-level plan (a plan with no department). |
 | `designation` | **Yes** | string | 255 | Designation name of the learner. Upper/lower case and extra spaces don't matter (`"Section  Officer"` = `"section officer"`). The spelling must otherwise match. |
 
-### 2.2 Sample requests
+### 2.3 Sample requests
 
-**Department-level plan**
+**Via Kong API Gateway: department-level plan**
 ```bash
-curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&department_id=<DEPARTMENT_ID>&designation=Office%20Assistant'
+curl --location '{{host}}/api/ai/cbp/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&department_id=<DEPARTMENT_ID>&designation=Office%20Assistant' \
+  --header 'Authorization: bearer {{token}}'
 ```
 
-**State/center-level plan (no department)**
+**Via Kong API Gateway: state/center-level plan (no department)**
 ```bash
-curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&designation=Office%20Assistant'
+curl --location '{{host}}/api/ai/cbp/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&designation=Office%20Assistant' \
+  --header 'Authorization: bearer {{token}}'
 ```
 
-### 2.3 Sample response: `200 OK`
+**Via UI proxy: department-level plan**
+```bash
+curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&department_id=<DEPARTMENT_ID>&designation=Office%20Assistant' \
+  --header 'Cookie: {{cookies}}'
+```
+
+**Via UI proxy: state/center-level plan (no department)**
+```bash
+curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&designation=Office%20Assistant' \
+  --header 'Cookie: {{cookies}}'
+```
+
+### 2.4 Sample response: `200 OK`
 
 ```json
 {
@@ -124,7 +163,7 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
 }
 ```
 
-### 2.4 Response fields
+### 2.5 Response fields
 
 | Field | Type | Description |
 |---|---|---|
@@ -141,13 +180,15 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
 | `cbp_plan_data[].competencies[].competencyThemeRefId` | string / null | Competency theme reference ID (for example `COMTHEME-000197`) |
 | `cbp_plan_data[].competencies[].competencySubThemeRefId` | string / null | Competency sub-theme reference ID (for example `COMSUBTHEME-000253`) |
 
-### 2.5 Status codes
+### 2.6 Status codes
 
 | Status | Meaning | Response body |
 |---|---|---|
-| **200** | Published plan found | See section 2.3 |
+| **200** | Published plan found | See section 2.4 |
+| **401** | Bearer token (Kong) or session cookie (UI proxy) missing, invalid or expired. Returned by Kong or the UI proxy, not by the service. | Set by Kong / the UI proxy |
 | **404** | No published plan for the given inputs. This is a normal case, not a failure. | `{"detail": "No published CBP plan found"}` |
 | **422** | A required parameter is missing, or a value is longer than 255 characters | `{"detail": [{"loc": ["query", "designation"], "msg": "Field required", "type": "missing"}]}` |
+| **429** | Rate limit exceeded. Returned by Kong. | Set by Kong |
 | **500** | Unexpected server error | `{"detail": "Failed to fetch CBP plan"}` |
 
 ---
@@ -176,6 +217,8 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
 | Scenario | Result |
 |---|---|
 | Published plan exists for the given inputs | **200** with the latest plan |
+| Kong path called without a bearer token, or with an invalid / expired one | **401** from Kong |
+| UI proxy path called without a valid session cookie | **401** from the UI proxy |
 | No published plan exists | **404** |
 | Plan exists but is not yet published (draft, under review, rejected) | **404** |
 | `department_id` sent, but only a state/center-level plan exists | **404**. There is no fallback to the state/center-level plan. |
@@ -229,10 +272,12 @@ No HTTP caching headers are sent (no `ETag`, no `Cache-Control`). All caching ha
 flowchart LR
     subgraph CLIENT["Client layer"]
         LP["Learner Portal<br/>(browser)"]
+        BE["Backend / direct<br/>callers"]
     end
 
     subgraph EDGE["Edge layer"]
-        KONG["Kong API Gateway<br/>routing, rate limiting"]
+        PROXY["UI proxy<br/>/apis/proxies/v8/ai/cbp<br/>session cookie check"]
+        KONG["Kong API Gateway<br/>/api/ai/cbp<br/>bearer token, rate limiting"]
     end
 
     subgraph K8S["Kubernetes: ai-cbp-mdo-service"]
@@ -257,7 +302,9 @@ flowchart LR
         MDO["MDO admin"] --> TOOL["CBP Tool / MDO APIs<br/>create, approve, publish"]
     end
 
-    LP -- "HTTPS" --> KONG --> SVC
+    LP -- "HTTPS + Cookie" --> PROXY --> KONG
+    BE -- "HTTPS + Authorization: bearer" --> KONG
+    KONG -- "/v1/..." --> SVC
     CTRL -- "on L1 miss" --> REDIS
     CTRL -- "on L1 + L2 miss" --> PG
     TOOL -- "writes APPROVED plans" --> PG
@@ -267,8 +314,9 @@ flowchart LR
 
 | Component | Responsibility |
 |---|---|
-| **Learner Portal** | Calls the API with the learner's state/center, department and designation, and shows the plan |
-| **Kong API Gateway** | Single entry point: routing, TLS, rate limiting |
+| **Learner Portal** | Calls the API through the UI proxy with the learner's state/center, department and designation, and shows the plan |
+| **UI proxy** | Browser entry point at `/apis/proxies/v8/ai/cbp`. Checks the learner's session cookie and forwards the request. |
+| **Kong API Gateway** | Entry point at `/api/ai/cbp`: routing, TLS, bearer token check for direct calls, rate limiting. Strips the prefix and forwards `/v1/...` to the service. |
 | **K8s Service + HPA** | Spreads requests across pods; adds pods when CPU rises (for example, National Learning Week) |
 | **API layer** | Validates query parameters and returns the response |
 | **Controller** | Cache-aside lookup: L1 → L2 → DB. Allows only one load per key at a time, so a popular key never floods Redis or the DB. |
@@ -292,6 +340,7 @@ sequenceDiagram
     autonumber
     actor L as Learner
     participant P as Learner Portal
+    participant U as UI Proxy
     participant K as Kong Gateway
     participant A as Learner API (Pod)
     participant C as Local Cache (Pod)
@@ -299,11 +348,16 @@ sequenceDiagram
     participant D as PostgreSQL
 
     L->>P: Opens CBP plan page
-    P->>K: GET /v1/learner/cbp-plan (state_center_id, department_id, designation)
+    P->>U: GET /apis/proxies/v8/ai/cbp/v1/learner/cbp-plan + Cookie
+    alt Session cookie missing or invalid
+        U-->>P: 401 Unauthorized
+    end
+    U->>K: Forward request
+    Note over K: Direct callers come straight to Kong at /api/ai/cbp/v1/... with Authorization: bearer token
     alt Rate limit exceeded
         K-->>P: 429 Too Many Requests
     end
-    K->>A: Forward request
+    K->>A: Forward as GET /v1/learner/cbp-plan
 
     A->>A: Validate query parameters
     alt Required parameter missing or too long
