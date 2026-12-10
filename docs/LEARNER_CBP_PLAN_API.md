@@ -14,7 +14,7 @@ The API is read-only and called by the Learner Portal. It is built for high traf
 |---|---|
 | **Method** | `GET` |
 | **Endpoint** | `{{base_url}}/v1/learner/cbp-plan` |
-| **Auth** | `x-authenticated-user-token` header: a valid iGOT user token with the `PUBLIC` role |
+| **Auth** | None. The API is open; rate limiting is handled by Kong. |
 | **Request body** | None. All inputs go in the query string. |
 
 ### 2.1 Query parameters
@@ -29,14 +29,12 @@ The API is read-only and called by the Learner Portal. It is built for high traf
 
 **Department-level plan**
 ```bash
-curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&department_id=<DEPARTMENT_ID>&designation=Office%20Assistant' \
-  --header 'x-authenticated-user-token: <USER_TOKEN>'
+curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&department_id=<DEPARTMENT_ID>&designation=Office%20Assistant'
 ```
 
 **State/center-level plan (no department)**
 ```bash
-curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&designation=Office%20Assistant' \
-  --header 'x-authenticated-user-token: <USER_TOKEN>'
+curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_ID>&designation=Office%20Assistant'
 ```
 
 ### 2.3 Sample response: `200 OK`
@@ -148,8 +146,6 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
 | Status | Meaning | Response body |
 |---|---|---|
 | **200** | Published plan found | See section 2.3 |
-| **401** | Token missing, invalid or expired | `{"detail": "Invalid token."}` / `{"detail": "Token has expired."}` |
-| **403** | Token has no `PUBLIC` role | `{"detail": "You do not have the required role to make this request."}` |
 | **404** | No published plan for the given inputs. This is a normal case, not a failure. | `{"detail": "No published CBP plan found"}` |
 | **422** | A required parameter is missing, or a value is longer than 255 characters | `{"detail": [{"loc": ["query", "designation"], "msg": "Field required", "type": "missing"}]}` |
 | **500** | Unexpected server error | `{"detail": "Failed to fetch CBP plan"}` |
@@ -190,8 +186,6 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
 | `state_center_id` or `designation` missing | **422** |
 | Plan exists but has no courses | **200** with `cbp_plan_data: []` |
 | Course has no competencies | **200** with that course's `competencies: []` |
-| Token missing or expired | **401** |
-| Token without the `PUBLIC` role | **403** |
 | Redis is down | **200 / 404** as normal. Requests are served from the local cache and the DB. |
 | Database is down | **500** for keys not already cached. Cached keys keep working. |
 
@@ -246,10 +240,9 @@ flowchart LR
         subgraph POD["Pod x N (HPA on CPU)"]
             direction TB
             ROUTE["API layer<br/>GET /v1/learner/cbp-plan<br/>param validation"]
-            AUTH["Auth<br/>JWT + PUBLIC role"]
             CTRL["Controller<br/>cache-aside lookup,<br/>one load per key"]
             L1[("L1 local cache<br/>in-memory LRU<br/>20,000 entries, 4 h")]
-            ROUTE --> AUTH --> CTRL
+            ROUTE --> CTRL
             CTRL <--> L1
         end
         SVC --> ROUTE
@@ -260,16 +253,11 @@ flowchart LR
         PG[("PostgreSQL<br/>approval_requests<br/>approval_request_items")]
     end
 
-    subgraph EXT["External"]
-        IDP["iGOT identity<br/>JWT public keys"]
-    end
-
     subgraph WRITE["Plan publishing (existing)"]
         MDO["MDO admin"] --> TOOL["CBP Tool / MDO APIs<br/>create, approve, publish"]
     end
 
-    LP -- "HTTPS + user token" --> KONG --> SVC
-    AUTH -. "fetch keys once, cached" .-> IDP
+    LP -- "HTTPS" --> KONG --> SVC
     CTRL -- "on L1 miss" --> REDIS
     CTRL -- "on L1 + L2 miss" --> PG
     TOOL -- "writes APPROVED plans" --> PG
@@ -283,7 +271,6 @@ flowchart LR
 | **Kong API Gateway** | Single entry point: routing, TLS, rate limiting |
 | **K8s Service + HPA** | Spreads requests across pods; adds pods when CPU rises (for example, National Learning Week) |
 | **API layer** | Validates query parameters and returns the response |
-| **Auth** | Verifies the iGOT user token and the `PUBLIC` role. Signing keys are fetched from iGOT once and cached. |
 | **Controller** | Cache-aside lookup: L1 → L2 → DB. Allows only one load per key at a time, so a popular key never floods Redis or the DB. |
 | **L1 local cache** | In-memory on each pod, 4 hours, 20,000 entries (least recently used removed first). Serves most requests with no network call. |
 | **L2 Redis** | Shared by all pods, 4 hours, compressed values. New or restarted pods are served from here, not the DB. If Redis is down, it's skipped. |
@@ -312,18 +299,11 @@ sequenceDiagram
     participant D as PostgreSQL
 
     L->>P: Opens CBP plan page
-    P->>K: GET /v1/learner/cbp-plan (state_center_id, department_id, designation) + user token
+    P->>K: GET /v1/learner/cbp-plan (state_center_id, department_id, designation)
     alt Rate limit exceeded
         K-->>P: 429 Too Many Requests
     end
     K->>A: Forward request
-
-    A->>A: Validate token and PUBLIC role
-    alt Token missing / invalid / expired
-        A-->>P: 401 Unauthorized
-    else No PUBLIC role
-        A-->>P: 403 Forbidden
-    end
 
     A->>A: Validate query parameters
     alt Required parameter missing or too long
