@@ -21,7 +21,7 @@ from ..core.database import sessionmanager
 from ..core.logger import logger
 from ..core.redis_client import redis_manager
 from ..crud.learner import crud_learner, normalize_designation
-from ..schemas.learner import LearnerCbpPlan, LearnerCourse
+from ..schemas.learner import LearnerCbpPlan, LearnerCourse, LearnerCourseCompetency
 
 
 # Stored in Redis (uncompressed) for "no published plan", so the 404 is cached too.
@@ -41,20 +41,16 @@ learner_plan_cache = AsyncTTLCache(
 )
 
 
-# Internal fields of a role competency that the learner portal does not need.
-_COMPETENCY_HIDDEN_KEYS = frozenset({
-    "competency_id",
-    "delivery_mode",
-    "proficiency_level",
-    "proficiency_rationale",
-    "delivery_mode_rationale",
-})
-
-
-def _clean_competencies(competencies) -> list:
+def _course_competencies(competencies) -> list[LearnerCourseCompetency]:
+    """Keep only the area, theme and sub-theme reference IDs of each course competency."""
     return [
-        {k: v for k, v in c.items() if k not in _COMPETENCY_HIDDEN_KEYS} if isinstance(c, dict) else c
+        LearnerCourseCompetency(
+            competencyAreaRefId=c.get("competencyAreaRefId"),
+            competencyThemeRefId=c.get("competencyThemeRefId"),
+            competencySubThemeRefId=c.get("competencySubThemeRefId"),
+        )
         for c in (competencies or [])
+        if isinstance(c, dict)
     ]
 
 
@@ -76,7 +72,7 @@ def _flatten_courses(cbp_plan_data) -> list[LearnerCourse]:
                     LearnerCourse(
                         identifier=identifier,
                         name=course.get("course"),
-                        competencies=course.get("competencies") or [],
+                        competencies=_course_competencies(course.get("competencies")),
                     )
                 )
     return courses
@@ -156,7 +152,6 @@ class LearnerController:
             department_id=row.department_id,
             department_name=row.department_name,
             designation_name=row.designation_name,
-            competencies=_clean_competencies(row.competencies),
             cbp_plan_data=_flatten_courses(row.cbp_plan_data),
         )
         return plan.model_dump_json().encode()

@@ -66,7 +66,6 @@ class CRUDLearner:
                 ar.department_id,
                 ar.department_name,
                 designation_expr.label("designation_name"),
-                ari.competencies,
                 ari.cbp_plan_data,
             )
             .select_from(ar)

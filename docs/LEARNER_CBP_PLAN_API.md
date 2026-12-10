@@ -2,7 +2,7 @@
 
 ## 1. Description
 
-This API returns the **latest published CBP plan** for a learner's designation, based on their **state/center**, **department** and **designation**. The response includes the state/center and department details, the competencies mapped to the designation, and the recommended courses in the plan with each course's competencies.
+This API returns the **latest published CBP plan** for a learner's designation, based on their **state/center**, **department** and **designation**. The response includes the state/center and department details and the recommended courses in the plan, with the competency reference IDs each course covers.
 
 The API is read-only and called by the Learner Portal. It is built for high traffic, such as National Learning Week, using a three-level lookup: **local in-memory cache → Redis → PostgreSQL**.
 
@@ -48,115 +48,15 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
   "department_id": "0140249861182832649532",
   "department_name": "Home Department Sikkim",
   "designation_name": "Office Assistant",
-  "competencies": [
-    {
-      "type": "Behavioral",
-      "theme": "Solution Orientation",
-      "sub_theme": "Attention to Detail"
-    },
-    {
-      "type": "Behavioral",
-      "theme": "Outcome Orientation",
-      "sub_theme": "Accountability"
-    },
-    {
-      "type": "Behavioral",
-      "theme": "Self-awareness",
-      "sub_theme": "Self-learning"
-    },
-    {
-      "type": "Behavioral",
-      "theme": "Self-awareness",
-      "sub_theme": "Purposefulness"
-    },
-    {
-      "type": "Functional",
-      "theme": "Office Management",
-      "sub_theme": "File/Dak Management"
-    },
-    {
-      "type": "Functional",
-      "theme": "Office Management",
-      "sub_theme": "Noting and Drafting of Official Communications"
-    },
-    {
-      "type": "Functional",
-      "theme": "Digital Fluency",
-      "sub_theme": "Digital Tools (MS office, Excel, PPT) & Platforms"
-    },
-    {
-      "type": "Functional",
-      "theme": "Office Management",
-      "sub_theme": "E-Office"
-    },
-    {
-      "type": "Domain",
-      "theme": "Office Procedures",
-      "sub_theme": "Dak and File Handling in a Secure Manner"
-    },
-    {
-      "type": "Domain",
-      "theme": "Document Processing",
-      "sub_theme": "Accurate Typing and Formatting of Confidential Documents"
-    },
-    {
-      "type": "Domain",
-      "theme": "Record Management",
-      "sub_theme": "Systematic Filing and Indexing"
-    },
-    {
-      "type": "Domain",
-      "theme": "Communication",
-      "sub_theme": "Drafting of Routine Official Letters"
-    },
-    {
-      "type": "Domain",
-      "theme": "IT Skills",
-      "sub_theme": "Proficiency in MS Word and E-mail"
-    },
-    {
-      "type": "Domain",
-      "theme": "Confidentiality",
-      "sub_theme": "Understanding and Maintaining Information Secrecy"
-    },
-    {
-      "type": "Domain",
-      "theme": "Dispatch Management",
-      "sub_theme": "Procedures for Internal and External Mail"
-    },
-    {
-      "type": "Domain",
-      "theme": "Office Equipment",
-      "sub_theme": "Operation of Photocopiers and Scanners"
-    }
-  ],
   "cbp_plan_data": [
     {
       "identifier": "do_1146506935984373761419",
       "name": "Functions and Office Procedures of an Assistant Section Officer",
       "competencies": [
         {
-          "competencyAreaName": "Functional",
           "competencyAreaRefId": "COMAREA-000003",
-          "competencyThemeName": "Office Management",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000197",
-          "competencySubThemeName": "Office Procedures",
-          "competencySubThemeRefId": "COMSUBTHEME-000253",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_3046c32f-1f5e-4d35-9011-430b65e842ee",
-          "competencyAreaDescription": "Functional competencies are common among many domains, cutting across MDOs, as well as roles and activities.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_a436fdde-d913-4c40-848b-3eebcdaa9b1c",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_4c00cf70-d2b6-46d8-a97e-b49447b342b0",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723530669839,
-            "displayName": "Office Management"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723530821028,
-            "displayName": "Office Procedures"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000253"
         }
       ]
     },
@@ -165,165 +65,39 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
       "name": "Developing Effective Soft Skills",
       "competencies": [
         {
-          "competencyAreaName": "Behavioural",
           "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeName": "Communication",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000004",
-          "competencySubThemeName": "Active Listening",
-          "competencySubThemeRefId": "COMSUBTHEME-000011",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_7d82fe14-a0d0-4d79-8ba3-31ed3e81c475",
-          "competencyAreaDescription": "Behavioural competencies describe the key values and strengths that help an official perform effectively in a range of roles.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_03633a7b-61ee-4984-bd49-28c895cb564f",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_70235d21-d837-49fb-a191-780da5e99614",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723462793542,
-            "displayName": "Communication"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723462860486,
-            "displayName": "Active Listening"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000011"
         },
         {
-          "competencyAreaName": "Behavioural",
           "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeName": "Communication",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000004",
-          "competencySubThemeName": "Verbal & Non-Verbal Fluency",
-          "competencySubThemeRefId": "COMSUBTHEME-000013",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_7d82fe14-a0d0-4d79-8ba3-31ed3e81c475",
-          "competencyAreaDescription": "Behavioural competencies describe the key values and strengths that help an official perform effectively in a range of roles.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_03633a7b-61ee-4984-bd49-28c895cb564f",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_266260db-b7eb-45cd-bf6b-dbcf5c13f9ab",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723462793542,
-            "displayName": "Communication"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723462860485,
-            "displayName": "Verbal & Non-Verbal Fluency"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000013"
         },
         {
-          "competencyAreaName": "Behavioural",
           "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeName": "Outcome Orientation",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000005",
-          "competencySubThemeName": "Goal Setting",
-          "competencySubThemeRefId": "COMSUBTHEME-000015",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_7d82fe14-a0d0-4d79-8ba3-31ed3e81c475",
-          "competencyAreaDescription": "Behavioural competencies describe the key values and strengths that help an official perform effectively in a range of roles.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_a3303294-9e59-4e8f-927c-46fecf05b173",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_cda1cf16-abf9-42eb-8b77-13508f4c30c0",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723463368513,
-            "displayName": "Outcome Orientation"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723463450358,
-            "displayName": "Goal Setting"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000015"
         },
         {
-          "competencyAreaName": "Behavioural",
           "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeName": "Operational Excellence",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000008",
-          "competencySubThemeName": "Planning & Prioritization",
-          "competencySubThemeRefId": "COMSUBTHEME-000025",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_7d82fe14-a0d0-4d79-8ba3-31ed3e81c475",
-          "competencyAreaDescription": "Behavioural competencies describe the key values and strengths that help an official perform effectively in a range of roles.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_2fd34925-0505-405d-846e-c6c9ad963978",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_7cbd1518-ecf6-4a3b-b32d-f7e737eecfd2",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723463209133,
-            "displayName": "Operational Excellence"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723463316494,
-            "displayName": "Planning & Prioritization"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000025"
         },
         {
-          "competencyAreaName": "Behavioural",
           "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeName": "Collaboration",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000006",
-          "competencySubThemeName": "Relationship Management",
-          "competencySubThemeRefId": "COMSUBTHEME-000019",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_7d82fe14-a0d0-4d79-8ba3-31ed3e81c475",
-          "competencyAreaDescription": "Behavioural competencies describe the key values and strengths that help an official perform effectively in a range of roles.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_2df15912-88c9-49bf-9c2f-20c4ad8a2e88",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_b7e5d35a-b3fa-4b80-8f22-a00bc8865cf3",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723462440034,
-            "displayName": "Collaboration"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723462521813,
-            "displayName": "Relationship Management"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000019"
         },
         {
-          "competencyAreaName": "Behavioural",
           "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeName": "Collaborative Leadership",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000011",
-          "competencySubThemeName": "Conflict Management",
-          "competencySubThemeRefId": "COMSUBTHEME-000036",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_7d82fe14-a0d0-4d79-8ba3-31ed3e81c475",
-          "competencyAreaDescription": "Behavioural competencies describe the key values and strengths that help an official perform effectively in a range of roles.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_9bf70208-ca61-4292-a470-9adcd148aeb2",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_812fbc3e-611b-409a-b18d-d4845c88787c",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723462561730,
-            "displayName": "Collaborative Leadership"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723462617078,
-            "displayName": "Conflict Management"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000036"
         },
         {
-          "competencyAreaName": "Behavioural",
           "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeName": "Team Leadership",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000012",
-          "competencySubThemeName": "Inspiring others",
-          "competencySubThemeRefId": "COMSUBTHEME-000039",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_7d82fe14-a0d0-4d79-8ba3-31ed3e81c475",
-          "competencyAreaDescription": "Behavioural competencies describe the key values and strengths that help an official perform effectively in a range of roles.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_a04bc99e-b10e-4a27-92b9-829405265e71",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_b1cafe96-1070-469b-8384-93102d2272bd",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1725254192583,
-            "displayName": "Team Leadership"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723466836595,
-            "displayName": "Inspiring others"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000039"
         }
       ]
     },
@@ -332,73 +106,19 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
       "name": "Microsoft Teams",
       "competencies": [
         {
-          "competencyAreaName": "Functional",
           "competencyAreaRefId": "COMAREA-000003",
-          "competencyThemeName": "Digital Fluency",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000195",
-          "competencySubThemeName": "Digital Tools ( MS office, Excel, & PPT) & Platforms",
-          "competencySubThemeRefId": "COMSUBTHEME-000241",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_3046c32f-1f5e-4d35-9011-430b65e842ee",
-          "competencyAreaDescription": "Functional competencies are common among many domains, cutting across MDOs, as well as roles and activities.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_eced98cf-893f-45d7-836a-314cb105ba48",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_7d731d7e-1ffa-4203-8bc9-865f984ef3d2",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723526902496,
-            "displayName": "Digital Fluency"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1764826799731,
-            "displayName": "Digital Tools ( MS office, Excel, & PPT) & Platforms"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000241"
         },
         {
-          "competencyAreaName": "Functional",
           "competencyAreaRefId": "COMAREA-000003",
-          "competencyThemeName": "Office Management",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000197",
-          "competencySubThemeName": "E-Office",
-          "competencySubThemeRefId": "COMSUBTHEME-000251",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_3046c32f-1f5e-4d35-9011-430b65e842ee",
-          "competencyAreaDescription": "Functional competencies are common among many domains, cutting across MDOs, as well as roles and activities.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_a436fdde-d913-4c40-848b-3eebcdaa9b1c",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_b9cc215c-b88e-490a-95fb-3b482b1e22b8",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723530669839,
-            "displayName": "Office Management"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723530821030,
-            "displayName": "E-Office"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000251"
         },
         {
-          "competencyAreaName": "Functional",
           "competencyAreaRefId": "COMAREA-000003",
-          "competencyThemeName": "Information & Communication Management",
-          "competencyThemeType": "theme",
           "competencyThemeRefId": "COMTHEME-000203",
-          "competencySubThemeName": "Dissemination of Information",
-          "competencySubThemeRefId": "COMSUBTHEME-000270",
-          "competencyAreaIdentifier": "kcmfinal_fw_competencyarea_3046c32f-1f5e-4d35-9011-430b65e842ee",
-          "competencyAreaDescription": "Functional competencies are common among many domains, cutting across MDOs, as well as roles and activities.",
-          "competencyThemeIdentifier": "kcmfinal_fw_theme_4745b720-a079-4420-9cc0-8b3b9ff224b2",
-          "competencyThemeDescription": "",
-          "competencySubThemeIdentifier": "kcmfinal_fw_subtheme_da288dd4-84dc-4b2b-ac01-fcc711e29002",
-          "competencySubThemeDescription": "",
-          "competencyThemeAdditionalProperties": {
-            "timeStamp": 1723529575398,
-            "displayName": "Information & Communication Management"
-          },
-          "competencySubThemeAdditionalProperties": {
-            "timeStamp": 1723529658424,
-            "displayName": "Dissemination of Information"
-          }
+          "competencySubThemeRefId": "COMSUBTHEME-000270"
         }
       ]
     }
@@ -415,11 +135,13 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
 | `department_id` | string / null | Department ID. `null` for a state/center-level plan. |
 | `department_name` | string / null | Department name. `null` for a state/center-level plan. |
 | `designation_name` | string | Designation name as saved in the plan |
-| `competencies` | array | Competencies mapped to the designation: `type` (Behavioral / Functional / Domain), `theme`, `sub_theme`. May be empty. |
 | `cbp_plan_data` | array | Recommended courses in the plan. May be empty. |
 | `cbp_plan_data[].identifier` | string | Course ID |
 | `cbp_plan_data[].name` | string / null | Course name |
-| `cbp_plan_data[].competencies` | array | Competencies covered by the course, in the iGOT competency format. May be empty. |
+| `cbp_plan_data[].competencies` | array | Competencies covered by the course. May be empty. |
+| `cbp_plan_data[].competencies[].competencyAreaRefId` | string / null | Competency area reference ID (for example `COMAREA-000003`) |
+| `cbp_plan_data[].competencies[].competencyThemeRefId` | string / null | Competency theme reference ID (for example `COMTHEME-000197`) |
+| `cbp_plan_data[].competencies[].competencySubThemeRefId` | string / null | Competency sub-theme reference ID (for example `COMSUBTHEME-000253`) |
 
 ### 2.5 Status codes
 
@@ -449,7 +171,7 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
    - `department_id` omitted or empty → only **state/center-level** plans (`department_id IS NULL`).
 4. **Designation matching** ignores case and whitespace differences (leading/trailing, repeated, tabs, non-breaking spaces). It is compared with the iGOT designation name, falling back to the designation name saved in the plan.
 5. Courses are returned as a flat list. A course that appears more than once in a plan is returned only once.
-6. Internal fields are not returned (competency ID, proficiency level, delivery mode and their rationales).
+6. Designation-level competencies are not returned. For each course, only the competency area, theme and sub-theme reference IDs are returned; names, descriptions and other iGOT fields are left out.
 
 ---
 
@@ -467,7 +189,7 @@ curl --location '{{base_url}}/v1/learner/cbp-plan?state_center_id=<STATE_CENTER_
 | `designation` or `state_center_id` contains only spaces | **404** |
 | `state_center_id` or `designation` missing | **422** |
 | Plan exists but has no courses | **200** with `cbp_plan_data: []` |
-| Plan exists but has no designation competencies | **200** with `competencies: []` |
+| Course has no competencies | **200** with that course's `competencies: []` |
 | Token missing or expired | **401** |
 | Token without the `PUBLIC` role | **403** |
 | Redis is down | **200 / 404** as normal. Requests are served from the local cache and the DB. |

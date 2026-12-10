@@ -17,8 +17,8 @@ def build_app(bypass_auth: bool = True) -> FastAPI:
     app.include_router(learner_api.router, prefix="/v1")
     if bypass_auth:
         route = next(r for r in app.routes if getattr(r, "path", None) == URL)
-        auth_dependency = route.dependant.dependencies[-1].call
-        app.dependency_overrides[auth_dependency] = lambda: ("user-id", "token")
+        for dependency in route.dependant.dependencies:
+            app.dependency_overrides[dependency.call] = lambda: ("user-id", "token")
     return app
 
 

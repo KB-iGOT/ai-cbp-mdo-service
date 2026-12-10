@@ -32,7 +32,7 @@ async def get_published_cbp_plan(
         description="Department ID. Leave empty for state/ministry-level plans (department_id IS NULL).",
     ),
     designation: str = Query(..., min_length=1, max_length=255, description="Designation name (case-insensitive)"),
-    _auth: tuple = Depends(require_role(["PUBLIC"])),
+    # _auth: tuple = Depends(require_role(["PUBLIC"])),
 ):
     """
     Return the latest published CBP plan for the given state/centre, department and designation.

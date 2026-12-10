@@ -1,14 +1,20 @@
 """
 Pydantic schemas for learner-facing endpoints.
 """
-from typing import Any, List, Optional
+from typing import List, Optional
 from pydantic import BaseModel
+
+
+class LearnerCourseCompetency(BaseModel):
+    competencyAreaRefId: Optional[str] = None
+    competencyThemeRefId: Optional[str] = None
+    competencySubThemeRefId: Optional[str] = None
 
 
 class LearnerCourse(BaseModel):
     identifier: str
     name: Optional[str] = None
-    competencies: List[Any] = []
+    competencies: List[LearnerCourseCompetency] = []
 
 
 class LearnerCbpPlan(BaseModel):
@@ -18,5 +24,4 @@ class LearnerCbpPlan(BaseModel):
     department_id: Optional[str] = None
     department_name: Optional[str] = None
     designation_name: str
-    competencies: List[Any] = []
     cbp_plan_data: List[LearnerCourse] = []
