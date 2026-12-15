@@ -13,6 +13,12 @@ os.environ["SUNBIRD_SSO_URL"] = "https://sso.test/auth/"
 
 import pytest  # noqa: E402
 
+# Register every ORM model, as the app does at startup, so relationships by name
+# (e.g. "User") resolve whichever test file runs first.
+import src.models.designation_approval  # noqa: E402,F401
+import src.models.mdo_approval  # noqa: E402,F401
+import src.models.user  # noqa: E402,F401
+
 from src.controller.learner import learner_plan_cache  # noqa: E402
 from src.core.redis_client import redis_manager  # noqa: E402
 
