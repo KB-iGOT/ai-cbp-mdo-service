@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import json
+import uuid
 import zlib
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -22,6 +23,7 @@ from src.core.redis_client import redis_manager
 
 PLAN = b'{"designation_name":"Office Assistant"}'
 PREFIX = settings.LEARNER_REDIS_KEY_PREFIX
+FY = "2026-27"
 
 
 IGOT_COMPETENCY = {
@@ -46,8 +48,12 @@ REF_IDS = {
 }
 
 
+IGOT_PLAN_ID = uuid.UUID("3f2b6c1e-8a4d-4e7b-9c1a-2d5e6f7a8b9c")
+
+
 def plan_row(**overrides):
     row = dict(
+        igot_cbp_plan_id=IGOT_PLAN_ID,
         state_center_id="S1",
         state_center_name="SIKKIM",
         department_id="D1",
@@ -65,6 +71,11 @@ def plan_row(**overrides):
     )
     row.update(overrides)
     return SimpleNamespace(**row)
+
+
+@pytest.fixture(autouse=True)
+def fixed_plan_year(monkeypatch):
+    monkeypatch.setattr(controller_module, "current_plan_year", lambda: FY)
 
 
 @pytest.fixture
@@ -291,9 +302,10 @@ def test_load_from_db_builds_learner_response(controller, fake_session, monkeypa
     body = asyncio.run(controller._load_from_db("S1", "D1", "Office Assistant"))
 
     query.assert_awaited_once_with(
-        db=fake_session, state_center_id="S1", department_id="D1", designation="Office Assistant"
+        db=fake_session, state_center_id="S1", department_id="D1", designation="Office Assistant", plan_year=FY
     )
     assert json.loads(body) == {
+        "cbp_plan_id": str(IGOT_PLAN_ID),
         "state_center_id": "S1",
         "state_center_name": "SIKKIM",
         "department_id": "D1",
@@ -307,11 +319,12 @@ def test_load_from_db_builds_learner_response(controller, fake_session, monkeypa
 
 
 def test_load_from_db_state_level_plan_with_empty_data(controller, fake_session, monkeypatch):
-    row = plan_row(department_id=None, department_name=None, cbp_plan_data=None)
+    row = plan_row(department_id=None, department_name=None, cbp_plan_data=None, igot_cbp_plan_id=None)
     monkeypatch.setattr(controller_module.crud_learner, "get_latest_published_plan", AsyncMock(return_value=row))
 
     body = json.loads(asyncio.run(controller._load_from_db("S1", None, "Office Assistant")))
 
+    assert body["cbp_plan_id"] is None
     assert body["department_id"] is None
     assert body["department_name"] is None
     assert "competencies" not in body

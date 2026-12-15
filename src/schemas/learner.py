@@ -19,6 +19,7 @@ class LearnerCourse(BaseModel):
 
 class LearnerCbpPlan(BaseModel):
     """Latest approved CBP plan for a state/centre, department and designation."""
+    cbp_plan_id: Optional[str] = None
     state_center_id: str
     state_center_name: str
     department_id: Optional[str] = None
