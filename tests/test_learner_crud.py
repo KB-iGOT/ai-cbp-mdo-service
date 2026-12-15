@@ -1,10 +1,11 @@
 import asyncio
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from src.crud.learner import crud_learner, normalize_designation
+from src.crud.learner import crud_learner, current_plan_year, normalize_designation
 
 
 @pytest.mark.parametrize(
@@ -21,6 +22,28 @@ def test_normalize_designation(raw, expected):
     assert normalize_designation(raw) == expected
 
 
+@pytest.mark.parametrize(
+    "today, expected",
+    [
+        (date(2026, 12, 15), "2026-27"),
+        (date(2027, 1, 1), "2026-27"),
+        (date(2027, 3, 31), "2026-27"),
+        (date(2027, 4, 1), "2027-28"),
+        (date(2026, 4, 1), "2026-27"),
+        (date(2099, 6, 1), "2099-00"),
+    ],
+)
+def test_current_plan_year_is_april_to_march_financial_year(today, expected):
+    assert current_plan_year(today) == expected
+
+
+def test_current_plan_year_defaults_to_today_in_ist():
+    value = current_plan_year()
+    start, end = value.split("-")
+    assert len(start) == 4 and len(end) == 2
+    assert int(end) == (int(start) + 1) % 100
+
+
 def run_query(department_id, row="ROW"):
     """Run the query against a mock session; return (result, compiled SQL, bound params)."""
     result = MagicMock()
@@ -30,7 +53,10 @@ def run_query(department_id, row="ROW"):
 
     returned = asyncio.run(
         crud_learner.get_latest_published_plan(
-            db=db, state_center_id="S1", department_id=department_id, designation="  Office  ASSISTANT "
+            db=db, state_center_id="S1",
+            department_id=department_id,
+            designation="  Office  ASSISTANT ",
+            plan_year="2026-27",
         )
     )
     stmt = db.execute.await_args.args[0]
@@ -72,5 +98,16 @@ def test_only_approved_latest_plan_and_normalized_designation():
     assert "coalesce(nullif(btrim(regexp_replace(approval_request_items.igot_designation_name" in sql
     assert "btrim(regexp_replace(approval_request_items.designation_name" in sql
     assert "office assistant" in params.values()
-    assert "ORDER BY approval_requests.updated_at DESC, approval_request_items.created_at DESC" in sql
+    assert (
+        "ORDER BY approval_requests.updated_at DESC, approval_request_items.created_at DESC, "
+        "mdo_approval.created_at DESC NULLS LAST" in sql
+    )
     assert "LIMIT" in sql
+
+
+def test_only_plans_published_for_the_given_plan_year_with_igot_plan_id():
+    _, sql, params = run_query("D1")
+    assert "JOIN mdo_approval ON mdo_approval.approval_request_item_id = approval_request_items.id" in sql
+    assert "mdo_approval.igot_cbp_plan_id" in sql.split("FROM")[0]
+    assert "mdo_approval.plan_year = %(plan_year_1)s" in sql
+    assert params["plan_year_1"] == "2026-27"

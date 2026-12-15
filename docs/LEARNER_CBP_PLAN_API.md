@@ -2,7 +2,7 @@
 
 ## 1. Description
 
-This API returns the **latest published CBP plan** for a learner's designation, based on their **state/center**, **department** and **designation**. The response includes the state/center and department details and the recommended courses in the plan, with the competency reference IDs each course covers.
+This API returns the **latest CBP plan published for the current financial year** for a learner's designation, based on their **state/center**, **department** and **designation**. The response includes the state/center and department details and the recommended courses in the plan, with the competency reference IDs each course covers.
 
 The API is read-only and called by the Learner Portal. It is built for high traffic, such as National Learning Week, using a three-level lookup: **local in-memory cache → Redis → PostgreSQL**.
 
@@ -80,6 +80,7 @@ curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_cente
 
 ```json
 {
+  "cbp_plan_id": "6f1d2c3b-9a8e-4b7c-8d6e-5f4a3b2c1d0e",
   "state_center_id": "01358339636721254471",
   "state_center_name": "SIKKIM",
   "department_id": "0140249861182832649532",
@@ -167,6 +168,7 @@ curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_cente
 
 | Field | Type | Description |
 |---|---|---|
+| `cbp_plan_id` | string (UUID) / null | ID of the CBP plan created on iGOT when the MDO published this plan. `null` if iGOT did not return a plan ID. |
 | `state_center_id` | string | State / center ID |
 | `state_center_name` | string | State / center name |
 | `department_id` | string / null | Department ID. `null` for a state/center-level plan. |
@@ -196,19 +198,26 @@ curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_cente
 ## 3. Business rules
 
 1. Only **published** plans are returned: both the approval request and the designation item must be `APPROVED`. Drafts, plans under review and rejected plans are never returned.
-2. If more than one published plan exists for the same state/center, department and designation, the **latest** one is returned:
+2. Only plans published for the **current financial year** are returned. The plan year is the one the MDO selects when publishing in the MDO portal, stored as `YYYY-YY` (for example `2026-27`) in `mdo_approval.plan_year`. The current financial year runs **1 April to 31 March (IST)**:
+   - 15 Dec 2026 → `2026-27`
+   - 15 Feb 2027 → `2026-27`
+   - 1 Apr 2027 → `2027-28`
+
+   Plans published for an earlier or later plan year, and plans with no plan year recorded (published before plan year was captured), are not returned.
+3. If more than one published plan exists for the same state/center, department and designation, the **latest** one is returned:
    ```
    approval_requests.status      = 'APPROVED'
    approval_request_items.status = 'APPROVED'
+   mdo_approval.plan_year        = <current financial year>
    ORDER BY approval_requests.updated_at DESC, approval_request_items.created_at DESC
    LIMIT 1
    ```
-3. **Department matching:**
+4. **Department matching:**
    - `department_id` sent → only plans for that department.
    - `department_id` omitted or empty → only **state/center-level** plans (`department_id IS NULL`).
-4. **Designation matching** ignores case and whitespace differences (leading/trailing, repeated, tabs, non-breaking spaces). It is compared with the iGOT designation name, falling back to the designation name saved in the plan.
-5. Courses are returned as a flat list. A course that appears more than once in a plan is returned only once.
-6. Designation-level competencies are not returned. For each course, only the competency area, theme and sub-theme reference IDs are returned; names, descriptions and other iGOT fields are left out.
+5. **Designation matching** ignores case and whitespace differences (leading/trailing, repeated, tabs, non-breaking spaces). It is compared with the iGOT designation name, falling back to the designation name saved in the plan.
+6. Courses are returned as a flat list. A course that appears more than once in a plan is returned only once.
+7. Designation-level competencies are not returned. For each course, only the competency area, theme and sub-theme reference IDs are returned; names, descriptions and other iGOT fields are left out.
 
 ---
 
@@ -216,7 +225,10 @@ curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_cente
 
 | Scenario | Result |
 |---|---|
-| Published plan exists for the given inputs | **200** with the latest plan |
+| Published plan exists for the given inputs and the current financial year | **200** with the latest plan |
+| Plan published only for a previous financial year (for example `2025-26`) | **404** |
+| Plan published for a future financial year (for example `2027-28` while the current year is `2026-27`) | **404** until that year starts on 1 April |
+| Plan published before plan year was recorded (no plan year) | **404** |
 | Kong path called without a bearer token, or with an invalid / expired one | **401** from Kong |
 | UI proxy path called without a valid session cookie | **401** from the UI proxy |
 | No published plan exists | **404** |
@@ -252,6 +264,7 @@ Any change to a plan takes **up to 4 hours to reflect** on the Learner Portal. A
 | First request for a combination | Fetched from the DB, then cached for 4 hours |
 | Repeat request within 4 hours | Served from the cache (local cache, otherwise Redis) |
 | Request after the cache expires (4 hours) | Fetched again from the DB, then cached for another 4 hours |
+| New financial year starts (1 April, IST) | The previous year's plan may still show for **up to 4 hours** after midnight, until the cache expires. After that, only the new year's plan is returned. |
 | A new plan is published for a designation | It may show **"no plan found"** or the **older plan** for up to 4 hours |
 | A published plan is updated (courses or competencies changed) | The **old plan** may show for up to 4 hours |
 | A plan is revoked or deleted | The plan may **still show** for up to 4 hours |
@@ -295,7 +308,7 @@ flowchart LR
 
     subgraph DATA["Data layer"]
         REDIS[("L2 Redis<br/>shared by all pods<br/>zlib values, 4 h TTL")]
-        PG[("PostgreSQL<br/>approval_requests<br/>approval_request_items")]
+        PG[("PostgreSQL<br/>approval_requests<br/>approval_request_items<br/>mdo_approval (plan_year)")]
     end
 
     subgraph WRITE["Plan publishing (existing)"]
@@ -323,7 +336,7 @@ flowchart LR
 | **L1 local cache** | In-memory on each pod, 4 hours, 20,000 entries (least recently used removed first). Serves most requests with no network call. |
 | **L2 Redis** | Shared by all pods, 4 hours, compressed values. New or restarted pods are served from here, not the DB. If Redis is down, it's skipped. |
 | **PostgreSQL** | Source of truth for plans. Queried only when both caches miss: one indexed query for the latest approved plan. |
-| **CBP Tool / MDO APIs** | Existing write path where MDO admins create, approve and publish plans. The Learner API only reads what it writes. |
+| **CBP Tool / MDO APIs** | Existing write path where MDO admins create, approve and publish plans. Publishing creates the plan on iGOT and stores its ID and plan year in `mdo_approval`. The Learner API only reads what it writes. |
 
 ### Read path at a glance
 
@@ -377,7 +390,7 @@ sequenceDiagram
             A->>A: Decompress
             A->>C: Store for 4 hours
         else Redis miss / down / timeout
-            A->>D: Query latest APPROVED plan (LIMIT 1)
+            A->>D: Query latest APPROVED plan for the current financial year (LIMIT 1)
             alt Database error
                 D-->>A: Error
                 A-->>P: 500 Failed to fetch CBP plan
@@ -427,4 +440,11 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_ar_learner_lookup
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_ari_approved_by_request
   ON approval_request_items (approval_request_id)
   WHERE status = 'APPROVED';
+```
+
+`mdo_approval` is owned by this service. Index for the plan year check:
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_mdo_approval_item_plan_year
+  ON mdo_approval (approval_request_item_id, plan_year);
 ```

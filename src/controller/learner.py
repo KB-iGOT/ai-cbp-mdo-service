@@ -20,7 +20,7 @@ from ..core.configs import settings
 from ..core.database import sessionmanager
 from ..core.logger import logger
 from ..core.redis_client import redis_manager
-from ..crud.learner import crud_learner, normalize_designation
+from ..crud.learner import crud_learner, current_plan_year, normalize_designation
 from ..schemas.learner import LearnerCbpPlan, LearnerCourse, LearnerCourseCompetency
 
 
@@ -87,8 +87,9 @@ class LearnerController:
         designation: str,
     ) -> Tuple[Optional[bytes], str]:
         """
-        Return (body, source): the plan as JSON bytes, or None when there is no published
-        plan, and where it came from: LOCAL (in-process cache), REDIS or DB.
+        Return (body, source): the plan as JSON bytes, or None when there is no plan
+        published for the current financial year, and where it came from: LOCAL
+        (in-process cache), REDIS or DB.
         """
         state_center_id = state_center_id.strip()
         department_id = (department_id or "").strip() or None
@@ -143,10 +144,12 @@ class LearnerController:
                 state_center_id=state_center_id,
                 department_id=department_id,
                 designation=designation,
+                plan_year=current_plan_year(),
             )
         if row is None:
             return None
         plan = LearnerCbpPlan(
+            cbp_plan_id=str(row.igot_cbp_plan_id) if row.igot_cbp_plan_id else None,
             state_center_id=row.state_center_id,
             state_center_name=row.state_center_name,
             department_id=row.department_id,
