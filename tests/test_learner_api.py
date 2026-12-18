@@ -8,7 +8,7 @@ from src.api.v1 import learner as learner_api
 from src.controller.learner import SOURCE_DB, SOURCE_LOCAL
 
 URL = "/v1/learner/cbp-plan"
-PLAN = b'{"state_center_id":"S1","designation_name":"Office Assistant"}'
+PLAN = b'{"result":{"competencies":[{"competencyAreaRefId":"COMAREA-000001","courses":[]}]}}'
 PARAMS = {"state_center_id": "S1", "department_id": "D1", "designation": "Office Assistant"}
 
 
@@ -57,13 +57,14 @@ def test_department_is_optional(client, get_plan, mock_logger):
     get_plan.assert_awaited_once_with(state_center_id="S1", department_id=None, designation="Office Assistant")
 
 
-def test_returns_404_when_no_published_plan(client, get_plan, mock_logger):
+def test_returns_200_with_empty_result_when_no_published_plan(client, get_plan, mock_logger):
     get_plan.return_value = (None, SOURCE_DB)
 
     response = client.get(URL, params=PARAMS)
 
-    assert response.status_code == 404
-    assert response.json() == {"detail": "No published CBP plan found"}
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == {"result": {}}
     assert "found=False" in mock_logger.info.call_args.args[0]
 
 

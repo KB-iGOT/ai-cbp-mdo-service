@@ -7,10 +7,10 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from ...core.logger import logger
 from ...controller.learner import learner_controller
-from ...schemas.learner import LearnerCbpPlan
+from ...schemas.learner import LearnerCbpPlanResponse
 
-# Pre-encoded 404 body: "no plan" can be the most common answer, so it skips HTTPException handling.
-_NOT_FOUND_BODY = b'{"detail":"No published CBP plan found"}'
+# Pre-encoded empty result: "no plan" can be the most common answer, so it is encoded once (200).
+_EMPTY_BODY = b'{"result":{}}'
 
 router = APIRouter(
     prefix="/learner",
@@ -20,8 +20,8 @@ router = APIRouter(
 
 @router.get(
     "/cbp-plan",
-    response_model=LearnerCbpPlan,
-    responses={404: {"description": "No published plan"}},
+    response_model=LearnerCbpPlanResponse,
+    responses={200: {"description": "The plan details and its competencies; `result` is an empty object when there is no published plan"}},
 )
 async def get_published_cbp_plan(
     state_center_id: str = Query(..., min_length=1, max_length=255, description="State / centre ID"),
@@ -34,6 +34,7 @@ async def get_published_cbp_plan(
     """
     Return the latest published CBP plan for the given state/centre, department and designation.
     Only items whose request and item are both APPROVED are considered.
+    Returns 200 with an empty result object when there is no published plan.
     """
     try:
         body, source = await learner_controller.get_published_plan(
@@ -55,7 +56,4 @@ async def get_published_cbp_plan(
         f"| designation={designation} | source={source} | found={body is not None}"
     )
 
-    if body is None:
-        return Response(content=_NOT_FOUND_BODY, status_code=status.HTTP_404_NOT_FOUND, media_type="application/json")
-
-    return Response(content=body, media_type="application/json")
+    return Response(content=_EMPTY_BODY if body is None else body, media_type="application/json")

@@ -21,7 +21,12 @@ from ..core.database import sessionmanager
 from ..core.logger import logger
 from ..core.redis_client import redis_manager
 from ..crud.learner import crud_learner, current_plan_year, normalize_designation
-from ..schemas.learner import LearnerCbpPlan, LearnerCourse, LearnerCourseCompetency
+from ..schemas.learner import (
+    LearnerCbpPlanResponse,
+    LearnerCbpPlanResult,
+    LearnerCompetency,
+    LearnerCourse,
+)
 
 
 # Stored in Redis (uncompressed) for "no published plan", so the 404 is cached too.
@@ -41,41 +46,67 @@ learner_plan_cache = AsyncTTLCache(
 )
 
 
-def _course_competencies(competencies) -> list[LearnerCourseCompetency]:
-    """Keep only the area, theme and sub-theme reference IDs of each course competency."""
-    return [
-        LearnerCourseCompetency(
-            competencyAreaRefId=c.get("competencyAreaRefId"),
-            competencyThemeRefId=c.get("competencyThemeRefId"),
-            competencySubThemeRefId=c.get("competencySubThemeRefId"),
-        )
-        for c in (competencies or [])
-        if isinstance(c, dict)
-    ]
+def _ref_id(value) -> Optional[str]:
+    """A reference ID with surrounding whitespace removed; None if missing or blank."""
+    if value is None:
+        return None
+    value = str(value).strip()
+    return value or None
 
 
-def _flatten_courses(cbp_plan_data) -> list[LearnerCourse]:
-    """Flatten cbp_plan_data[].selected_courses[] into a de-duplicated course list."""
+def _competency_key(competency) -> Optional[Tuple[Optional[str], Optional[str], Optional[str]]]:
+    """
+    (area, theme, sub-theme) reference IDs of a course competency, trimmed so the same
+    competency always merges into one entry; None if it has no reference IDs.
+    """
+    if not isinstance(competency, dict):
+        return None
+    key = (
+        _ref_id(competency.get("competencyAreaRefId")),
+        _ref_id(competency.get("competencyThemeRefId")),
+        _ref_id(competency.get("competencySubThemeRefId")),
+    )
+    return key if any(key) else None
+
+
+def _group_by_competency(cbp_plan_data) -> list[LearnerCompetency]:
+    """
+    Turn cbp_plan_data[].selected_courses[].competencies[] into one entry per competency
+    (area, theme, sub-theme), each listing the plan's courses that cover it.
+
+    Competencies keep the order they first appear in; a course is listed once per
+    competency. Courses without an identifier or without competencies are left out.
+    """
     if not cbp_plan_data:
         return []
     records = cbp_plan_data if isinstance(cbp_plan_data, list) else [cbp_plan_data]
-    seen: set = set()
-    courses: list[LearnerCourse] = []
+    groups: dict = {}  # key -> (LearnerCompetency, set of course identifiers already added)
     for record in records:
         if not isinstance(record, dict):
             continue
         for course in record.get("selected_courses") or []:
             identifier = course.get("identifier") if isinstance(course, dict) else None
-            if identifier and identifier not in seen:
-                seen.add(identifier)
-                courses.append(
-                    LearnerCourse(
-                        identifier=identifier,
-                        name=course.get("course"),
-                        competencies=_course_competencies(course.get("competencies")),
+            if not identifier:
+                continue
+            for competency in course.get("competencies") or []:
+                key = _competency_key(competency)
+                if key is None:
+                    continue
+                if key not in groups:
+                    area, theme, sub_theme = key
+                    groups[key] = (
+                        LearnerCompetency(
+                            competencyAreaRefId=area,
+                            competencyThemeRefId=theme,
+                            competencySubThemeRefId=sub_theme,
+                        ),
+                        set(),
                     )
-                )
-    return courses
+                entry, seen = groups[key]
+                if identifier not in seen:
+                    seen.add(identifier)
+                    entry.courses.append(LearnerCourse(identifier=identifier, name=course.get("course")))
+    return [entry for entry, _ in groups.values()]
 
 
 class LearnerController:
@@ -148,14 +179,16 @@ class LearnerController:
             )
         if row is None:
             return None
-        plan = LearnerCbpPlan(
-            cbp_plan_id=str(row.igot_cbp_plan_id) if row.igot_cbp_plan_id else None,
-            state_center_id=row.state_center_id,
-            state_center_name=row.state_center_name,
-            department_id=row.department_id,
-            department_name=row.department_name,
-            designation_name=row.designation_name,
-            cbp_plan_data=_flatten_courses(row.cbp_plan_data),
+        plan = LearnerCbpPlanResponse(
+            result=LearnerCbpPlanResult(
+                cbp_plan_id=str(row.igot_cbp_plan_id) if row.igot_cbp_plan_id else None,
+                state_center_id=row.state_center_id,
+                state_center_name=row.state_center_name,
+                department_id=row.department_id,
+                department_name=row.department_name,
+                designation_name=row.designation_name,
+                competencies=_group_by_competency(row.cbp_plan_data),
+            )
         )
         return plan.model_dump_json().encode()
 

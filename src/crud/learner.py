@@ -82,13 +82,13 @@ class CRUDLearner:
 
         stmt = (
             select(
+                ma.igot_cbp_plan_id,
                 ar.state_center_id,
                 ar.state_center_name,
                 ar.department_id,
                 ar.department_name,
                 designation_expr.label("designation_name"),
                 ari.cbp_plan_data,
-                ma.igot_cbp_plan_id,
             )
             .select_from(ar)
             .join(ari, ari.approval_request_id == ar.id)
