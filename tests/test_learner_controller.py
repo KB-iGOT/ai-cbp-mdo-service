@@ -14,8 +14,8 @@ from src.controller.learner import (
     SOURCE_LOCAL,
     SOURCE_REDIS,
     LearnerController,
-    _course_competencies,
-    _flatten_courses,
+    _competency_key,
+    _group_by_competency,
     learner_plan_cache,
 )
 from src.core.configs import settings
@@ -41,11 +41,26 @@ IGOT_COMPETENCY = {
     "competencyThemeAdditionalProperties": {"displayName": "Office Management"},
     "competencySubThemeAdditionalProperties": {"displayName": "Office Procedures"},
 }
-REF_IDS = {
-    "competencyAreaRefId": "COMAREA-000003",
-    "competencyThemeRefId": "COMTHEME-000197",
-    "competencySubThemeRefId": "COMSUBTHEME-000253",
+OTHER_COMPETENCY = {
+    "competencyAreaRefId": "COMAREA-000001",
+    "competencyThemeRefId": "COMTHEME-000001",
+    "competencySubThemeRefId": "COMSUBTHEME-000001",
+    "competencyAreaName": "Behavioural",
 }
+
+
+def competency(area, theme, sub_theme, *courses):
+    """Expected response entry for one competency and its (identifier, name) courses."""
+    return {
+        "competencyAreaRefId": area,
+        "competencyThemeRefId": theme,
+        "competencySubThemeRefId": sub_theme,
+        "courses": [{"identifier": i, "name": n} for i, n in courses],
+    }
+
+
+OFFICE = ("COMAREA-000003", "COMTHEME-000197", "COMSUBTHEME-000253")
+BEHAVIOURAL = ("COMAREA-000001", "COMTHEME-000001", "COMSUBTHEME-000001")
 
 
 IGOT_PLAN_ID = uuid.UUID("3f2b6c1e-8a4d-4e7b-9c1a-2d5e6f7a8b9c")
@@ -97,52 +112,83 @@ async def drain_background():
 
 # ---------- helpers ----------
 
-def test_course_competencies_keep_only_reference_ids():
-    result = _course_competencies([IGOT_COMPETENCY])
-    assert [c.model_dump() for c in result] == [REF_IDS]
+def test_competency_key_uses_reference_ids_only():
+    assert _competency_key(IGOT_COMPETENCY) == OFFICE
+    assert _competency_key({"competencyAreaRefId": "COMAREA-000001"}) == ("COMAREA-000001", None, None)
 
 
-def test_course_competencies_missing_ids_are_null():
-    result = _course_competencies([{"competencyAreaRefId": "COMAREA-000001", "competencyAreaName": "Behavioural"}])
-    assert [c.model_dump() for c in result] == [
-        {"competencyAreaRefId": "COMAREA-000001", "competencyThemeRefId": None, "competencySubThemeRefId": None}
+def test_competency_key_trims_reference_ids():
+    padded = {
+        "competencyAreaRefId": " COMAREA-000003 ",
+        "competencyThemeRefId": "COMTHEME-000197\t",
+        "competencySubThemeRefId": "  COMSUBTHEME-000253",
+    }
+    assert _competency_key(padded) == OFFICE
+    assert _competency_key({"competencyAreaRefId": "COMAREA-000001", "competencyThemeRefId": "  "}) == (
+        "COMAREA-000001", None, None
+    )
+
+
+def test_group_by_competency_merges_same_ids_with_extra_spaces():
+    padded = {"competencyAreaRefId": "COMAREA-000003 ", "competencyThemeRefId": " COMTHEME-000197",
+              "competencySubThemeRefId": "COMSUBTHEME-000253"}
+    data = {"selected_courses": [
+        {"identifier": "do_1", "course": "Course 1", "competencies": [IGOT_COMPETENCY]},
+        {"identifier": "do_2", "course": "Course 2", "competencies": [padded, IGOT_COMPETENCY]},
+    ]}
+    assert [c.model_dump() for c in _group_by_competency(data)] == [
+        competency(*OFFICE, ("do_1", "Course 1"), ("do_2", "Course 2")),
     ]
 
 
-def test_course_competencies_handles_empty_and_non_dict_items():
-    assert _course_competencies(None) == []
-    assert _course_competencies([]) == []
-    assert _course_competencies(["plain", 1]) == []
+@pytest.mark.parametrize("value", [None, "plain", 1, {}, {"competencyAreaName": "No ref IDs"},
+                                   {"competencyAreaRefId": "  ", "competencyThemeRefId": ""}])
+def test_competency_key_none_without_reference_ids(value):
+    assert _competency_key(value) is None
 
 
-def test_flatten_courses_maps_and_deduplicates():
+def test_group_by_competency_groups_courses_and_deduplicates():
     data = [
         {"selected_courses": [
-            {"identifier": "do_1", "course": "Course 1", "competencies": [IGOT_COMPETENCY], "rationale": "hidden"},
-            {"identifier": "do_2", "course": "Course 2", "competencies": None},
+            {"identifier": "do_1", "course": "Course 1", "competencies": [IGOT_COMPETENCY, OTHER_COMPETENCY]},
+            {"identifier": "do_2", "course": "Course 2", "competencies": [IGOT_COMPETENCY], "rationale": "hidden"},
         ]},
-        {"selected_courses": [{"identifier": "do_1", "course": "Duplicate"}]},
+        {"selected_courses": [
+            {"identifier": "do_1", "course": "Duplicate", "competencies": [IGOT_COMPETENCY]},
+            {"identifier": "do_3", "course": "Course 3", "competencies": [OTHER_COMPETENCY]},
+        ]},
     ]
-    courses = _flatten_courses(data)
-    assert [c.model_dump() for c in courses] == [
-        {"identifier": "do_1", "name": "Course 1", "competencies": [REF_IDS]},
-        {"identifier": "do_2", "name": "Course 2", "competencies": []},
+    result = [c.model_dump() for c in _group_by_competency(data)]
+    assert result == [
+        competency(*OFFICE, ("do_1", "Course 1"), ("do_2", "Course 2")),
+        competency(*BEHAVIOURAL, ("do_1", "Course 1"), ("do_3", "Course 3")),
     ]
 
 
-def test_flatten_courses_accepts_single_record_dict():
-    courses = _flatten_courses({"selected_courses": [{"identifier": "do_1", "course": "Course 1"}]})
-    assert [c.identifier for c in courses] == ["do_1"]
+def test_group_by_competency_partial_reference_ids_are_null():
+    data = {"selected_courses": [
+        {"identifier": "do_1", "course": "Course 1", "competencies": [{"competencyAreaRefId": "COMAREA-000001"}]},
+    ]}
+    assert [c.model_dump() for c in _group_by_competency(data)] == [
+        competency("COMAREA-000001", None, None, ("do_1", "Course 1")),
+    ]
 
 
 @pytest.mark.parametrize("data", [None, [], {}, ["not-a-dict"], [{"selected_courses": None}]])
-def test_flatten_courses_empty_or_invalid_input(data):
-    assert _flatten_courses(data) == []
+def test_group_by_competency_empty_or_invalid_input(data):
+    assert _group_by_competency(data) == []
 
 
-def test_flatten_courses_skips_courses_without_identifier():
-    data = [{"selected_courses": [{"course": "No id"}, "not-a-dict", {"identifier": "", "course": "Empty id"}]}]
-    assert _flatten_courses(data) == []
+def test_group_by_competency_skips_courses_without_identifier_or_competencies():
+    data = [{"selected_courses": [
+        {"course": "No id", "competencies": [IGOT_COMPETENCY]},
+        "not-a-dict",
+        {"identifier": "", "course": "Empty id", "competencies": [IGOT_COMPETENCY]},
+        {"identifier": "do_1", "course": "No competencies"},
+        {"identifier": "do_2", "course": "Null competencies", "competencies": None},
+        {"identifier": "do_3", "course": "Invalid competencies", "competencies": ["x", {}]},
+    ]}]
+    assert _group_by_competency(data) == []
 
 
 # ---------- get_published_plan: cache layers ----------
@@ -305,30 +351,28 @@ def test_load_from_db_builds_learner_response(controller, fake_session, monkeypa
         db=fake_session, state_center_id="S1", department_id="D1", designation="Office Assistant", plan_year=FY
     )
     assert json.loads(body) == {
-        "cbp_plan_id": str(IGOT_PLAN_ID),
-        "state_center_id": "S1",
-        "state_center_name": "SIKKIM",
-        "department_id": "D1",
-        "department_name": "Home Department",
-        "designation_name": "Office Assistant",
-        "cbp_plan_data": [
-            {"identifier": "do_1", "name": "Course 1", "competencies": [REF_IDS]},
-            {"identifier": "do_2", "name": "Course 2", "competencies": []},
-        ],
+        "result": {
+            "cbp_plan_id": str(IGOT_PLAN_ID),
+            "state_center_id": "S1",
+            "state_center_name": "SIKKIM",
+            "department_id": "D1",
+            "department_name": "Home Department",
+            "designation_name": "Office Assistant",
+            "competencies": [competency(*OFFICE, ("do_1", "Course 1"))],
+        }
     }
 
 
-def test_load_from_db_state_level_plan_with_empty_data(controller, fake_session, monkeypatch):
-    row = plan_row(department_id=None, department_name=None, cbp_plan_data=None, igot_cbp_plan_id=None)
+def test_load_from_db_plan_with_empty_data(controller, fake_session, monkeypatch):
+    row = plan_row(cbp_plan_data=None, igot_cbp_plan_id=None, department_id=None, department_name=None)
     monkeypatch.setattr(controller_module.crud_learner, "get_latest_published_plan", AsyncMock(return_value=row))
 
     body = json.loads(asyncio.run(controller._load_from_db("S1", None, "Office Assistant")))
 
-    assert body["cbp_plan_id"] is None
-    assert body["department_id"] is None
-    assert body["department_name"] is None
-    assert "competencies" not in body
-    assert body["cbp_plan_data"] == []
+    assert body["result"]["cbp_plan_id"] is None
+    assert body["result"]["department_id"] is None
+    assert body["result"]["state_center_name"] == "SIKKIM"
+    assert body["result"]["competencies"] == []
 
 
 def test_load_from_db_returns_none_when_no_row(controller, fake_session, monkeypatch):

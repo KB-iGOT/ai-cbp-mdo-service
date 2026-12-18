@@ -2,7 +2,7 @@
 
 ## 1. Description
 
-This API returns the **latest CBP plan published for the current financial year** for a learner's designation, based on their **state/center**, **department** and **designation**. The response includes the state/center and department details and the recommended courses in the plan, with the competency reference IDs each course covers.
+This API returns the **latest CBP plan published for the current financial year** for a learner's designation, based on their **state/center**, **department** and **designation**. The response includes the plan ID and the state/center, department and designation details, and lists the competencies the plan covers (area, theme and sub-theme reference IDs), each with the plan's courses for that competency.
 
 The API is read-only and called by the Learner Portal. It is built for high traffic, such as National Learning Week, using a three-level lookup: **local in-memory cache → Redis → PostgreSQL**.
 
@@ -78,89 +78,61 @@ curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_cente
 
 ### 2.4 Sample response: `200 OK`
 
+Plan found (Sikkim, Home Department Sikkim, Office Assistant). Showing 3 of the plan's 11 competencies.
+
 ```json
 {
-  "cbp_plan_id": "6f1d2c3b-9a8e-4b7c-8d6e-5f4a3b2c1d0e",
-  "state_center_id": "01358339636721254471",
-  "state_center_name": "SIKKIM",
-  "department_id": "0140249861182832649532",
-  "department_name": "Home Department Sikkim",
-  "designation_name": "Office Assistant",
-  "cbp_plan_data": [
-    {
-      "identifier": "do_1146506935984373761419",
-      "name": "Functions and Office Procedures of an Assistant Section Officer",
-      "competencies": [
-        {
-          "competencyAreaRefId": "COMAREA-000003",
-          "competencyThemeRefId": "COMTHEME-000197",
-          "competencySubThemeRefId": "COMSUBTHEME-000253"
-        }
-      ]
-    },
-    {
-      "identifier": "do_1140017961653534721223",
-      "name": "Developing Effective Soft Skills",
-      "competencies": [
-        {
-          "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeRefId": "COMTHEME-000004",
-          "competencySubThemeRefId": "COMSUBTHEME-000011"
-        },
-        {
-          "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeRefId": "COMTHEME-000004",
-          "competencySubThemeRefId": "COMSUBTHEME-000013"
-        },
-        {
-          "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeRefId": "COMTHEME-000005",
-          "competencySubThemeRefId": "COMSUBTHEME-000015"
-        },
-        {
-          "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeRefId": "COMTHEME-000008",
-          "competencySubThemeRefId": "COMSUBTHEME-000025"
-        },
-        {
-          "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeRefId": "COMTHEME-000006",
-          "competencySubThemeRefId": "COMSUBTHEME-000019"
-        },
-        {
-          "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeRefId": "COMTHEME-000011",
-          "competencySubThemeRefId": "COMSUBTHEME-000036"
-        },
-        {
-          "competencyAreaRefId": "COMAREA-000001",
-          "competencyThemeRefId": "COMTHEME-000012",
-          "competencySubThemeRefId": "COMSUBTHEME-000039"
-        }
-      ]
-    },
-    {
-      "identifier": "do_11363716750940569611119",
-      "name": "Microsoft Teams",
-      "competencies": [
-        {
-          "competencyAreaRefId": "COMAREA-000003",
-          "competencyThemeRefId": "COMTHEME-000195",
-          "competencySubThemeRefId": "COMSUBTHEME-000241"
-        },
-        {
-          "competencyAreaRefId": "COMAREA-000003",
-          "competencyThemeRefId": "COMTHEME-000197",
-          "competencySubThemeRefId": "COMSUBTHEME-000251"
-        },
-        {
-          "competencyAreaRefId": "COMAREA-000003",
-          "competencyThemeRefId": "COMTHEME-000203",
-          "competencySubThemeRefId": "COMSUBTHEME-000270"
-        }
-      ]
-    }
-  ]
+  "result": {
+    "cbp_plan_id": "d042bc28-e3c2-4c0b-ac68-5a04f680e8b0",
+    "state_center_id": "01358339636721254471",
+    "state_center_name": "SIKKIM",
+    "department_id": "0140249861182832649532",
+    "department_name": "Home Department Sikkim",
+    "designation_name": "Office Assistant",
+    "competencies": [
+      {
+        "competencyAreaRefId": "COMAREA-000003",
+        "competencyThemeRefId": "COMTHEME-000197",
+        "competencySubThemeRefId": "COMSUBTHEME-000253",
+        "courses": [
+          {
+            "identifier": "do_1146506935984373761419",
+            "name": "Functions and Office Procedures of an Assistant Section Officer"
+          }
+        ]
+      },
+      {
+        "competencyAreaRefId": "COMAREA-000001",
+        "competencyThemeRefId": "COMTHEME-000004",
+        "competencySubThemeRefId": "COMSUBTHEME-000011",
+        "courses": [
+          {
+            "identifier": "do_1140017961653534721223",
+            "name": "Developing Effective Soft Skills"
+          }
+        ]
+      },
+      {
+        "competencyAreaRefId": "COMAREA-000001",
+        "competencyThemeRefId": "COMTHEME-000004",
+        "competencySubThemeRefId": "COMSUBTHEME-000013",
+        "courses": [
+          {
+            "identifier": "do_1140017961653534721223",
+            "name": "Developing Effective Soft Skills"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+No published plan:
+
+```json
+{
+  "result": {}
 }
 ```
 
@@ -168,27 +140,29 @@ curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_cente
 
 | Field | Type | Description |
 |---|---|---|
-| `cbp_plan_id` | string (UUID) / null | ID of the CBP plan created on iGOT when the MDO published this plan. `null` if iGOT did not return a plan ID. |
-| `state_center_id` | string | State / center ID |
-| `state_center_name` | string | State / center name |
-| `department_id` | string / null | Department ID. `null` for a state/center-level plan. |
-| `department_name` | string / null | Department name. `null` for a state/center-level plan. |
-| `designation_name` | string | Designation name as saved in the plan |
-| `cbp_plan_data` | array | Recommended courses in the plan. May be empty. |
-| `cbp_plan_data[].identifier` | string | Course ID |
-| `cbp_plan_data[].name` | string / null | Course name |
-| `cbp_plan_data[].competencies` | array | Competencies covered by the course. May be empty. |
-| `cbp_plan_data[].competencies[].competencyAreaRefId` | string / null | Competency area reference ID (for example `COMAREA-000003`) |
-| `cbp_plan_data[].competencies[].competencyThemeRefId` | string / null | Competency theme reference ID (for example `COMTHEME-000197`) |
-| `cbp_plan_data[].competencies[].competencySubThemeRefId` | string / null | Competency sub-theme reference ID (for example `COMSUBTHEME-000253`) |
+| `result.cbp_plan_id` | string (UUID) / null | ID of the CBP plan created on iGOT when the MDO published this plan |
+| `result.state_center_id` | string / null | State / center ID |
+| `result.state_center_name` | string / null | State / center name |
+| `result.department_id` | string / null | Department ID. `null` for a state/center-level plan. |
+| `result.department_name` | string / null | Department name. `null` for a state/center-level plan. |
+| `result.designation_name` | string / null | Designation name as saved in the plan |
+| `result.competencies` | array | One entry per competency (area, theme, sub-theme) covered by the plan's courses |
+| `result.competencies[].competencyAreaRefId` | string / null | Competency area reference ID (for example `COMAREA-000003`) |
+| `result.competencies[].competencyThemeRefId` | string / null | Competency theme reference ID (for example `COMTHEME-000197`) |
+| `result.competencies[].competencySubThemeRefId` | string / null | Competency sub-theme reference ID (for example `COMSUBTHEME-000253`) |
+| `result.competencies[].courses` | array | The plan's courses that cover this competency |
+| `result.competencies[].courses[].identifier` | string | Course ID |
+| `result.competencies[].courses[].name` | string / null | Course name |
+
+When there is no published plan, `result` is an empty object `{}`.
 
 ### 2.6 Status codes
 
 | Status | Meaning | Response body |
 |---|---|---|
 | **200** | Published plan found | See section 2.4 |
+| **200** | No published plan for the given inputs. This is a normal case, not a failure. | `{"result": {}}` |
 | **401** | Bearer token (Kong) or session cookie (UI proxy) missing, invalid or expired. Returned by Kong or the UI proxy, not by the service. | Set by Kong / the UI proxy |
-| **404** | No published plan for the given inputs. This is a normal case, not a failure. | `{"detail": "No published CBP plan found"}` |
 | **422** | A required parameter is missing, or a value is longer than 255 characters | `{"detail": [{"loc": ["query", "designation"], "msg": "Field required", "type": "missing"}]}` |
 | **429** | Rate limit exceeded. Returned by Kong. | Set by Kong |
 | **500** | Unexpected server error | `{"detail": "Failed to fetch CBP plan"}` |
@@ -216,8 +190,8 @@ curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_cente
    - `department_id` sent → only plans for that department.
    - `department_id` omitted or empty → only **state/center-level** plans (`department_id IS NULL`).
 5. **Designation matching** ignores case and whitespace differences (leading/trailing, repeated, tabs, non-breaking spaces). It is compared with the iGOT designation name, falling back to the designation name saved in the plan.
-6. Courses are returned as a flat list. A course that appears more than once in a plan is returned only once.
-7. Designation-level competencies are not returned. For each course, only the competency area, theme and sub-theme reference IDs are returned; names, descriptions and other iGOT fields are left out.
+6. Courses are grouped by competency: one entry per unique area + theme + sub-theme reference ID combination (IDs are trimmed before comparing), in the order they first appear in the plan. Courses sharing the same combination are merged into that one entry. A course covering several competencies is listed under each of them, and only once per competency.
+7. Only the competency area, theme and sub-theme reference IDs are returned; competency names, descriptions and other iGOT fields are left out. Designation-level competencies are not returned. Courses with no competencies are not listed.
 
 ---
 
@@ -226,22 +200,22 @@ curl --location '{{host}}/apis/proxies/v8/ai/cbp/v1/learner/cbp-plan?state_cente
 | Scenario | Result |
 |---|---|
 | Published plan exists for the given inputs and the current financial year | **200** with the latest plan |
-| Plan published only for a previous financial year (for example `2025-26`) | **404** |
-| Plan published for a future financial year (for example `2027-28` while the current year is `2026-27`) | **404** until that year starts on 1 April |
-| Plan published before plan year was recorded (no plan year) | **404** |
+| Plan published only for a previous financial year (for example `2025-26`) | **200** with empty `result` |
+| Plan published for a future financial year (for example `2027-28` while the current year is `2026-27`) | **200** with empty `result` until that year starts on 1 April |
+| Plan published before plan year was recorded (no plan year) | **200** with empty `result` |
 | Kong path called without a bearer token, or with an invalid / expired one | **401** from Kong |
 | UI proxy path called without a valid session cookie | **401** from the UI proxy |
-| No published plan exists | **404** |
-| Plan exists but is not yet published (draft, under review, rejected) | **404** |
-| `department_id` sent, but only a state/center-level plan exists | **404**. There is no fallback to the state/center-level plan. |
-| `department_id` omitted, but only department-level plans exist | **404** |
+| No published plan exists | **200** with empty `result` |
+| Plan exists but is not yet published (draft, under review, rejected) | **200** with empty `result` |
+| `department_id` sent, but only a state/center-level plan exists | **200** with empty `result`. There is no fallback to the state/center-level plan. |
+| `department_id` omitted, but only department-level plans exist | **200** with empty `result` |
 | Designation sent with different case or extra spaces | **200**, the plan is matched |
-| Designation spelled differently (for example `"Sec. Officer"`) | **404** |
-| `designation` or `state_center_id` contains only spaces | **404** |
+| Designation spelled differently (for example `"Sec. Officer"`) | **200** with empty `result` |
+| `designation` or `state_center_id` contains only spaces | **200** with empty `result` |
 | `state_center_id` or `designation` missing | **422** |
-| Plan exists but has no courses | **200** with `cbp_plan_data: []` |
-| Course has no competencies | **200** with that course's `competencies: []` |
-| Redis is down | **200 / 404** as normal. Requests are served from the local cache and the DB. |
+| Plan exists but has no courses | **200** with `competencies: []` |
+| Course has no competencies | **200**; that course is not listed |
+| Redis is down | **200** as normal (plan, or empty `result`). Requests are served from the local cache and the DB. |
 | Database is down | **500** for keys not already cached. Cached keys keep working. |
 
 ---
@@ -407,7 +381,7 @@ sequenceDiagram
         A-->>P: 200 OK with plan
         P-->>L: Show competencies and courses
     else No published plan
-        A-->>P: 404 No published CBP plan found
+        A-->>P: 200 OK with empty result
         P-->>L: Show "No CBP plan available"
     end
 ```

@@ -105,9 +105,12 @@ def test_only_approved_latest_plan_and_normalized_designation():
     assert "LIMIT" in sql
 
 
-def test_only_plans_published_for_the_given_plan_year_with_igot_plan_id():
+def test_only_plans_published_for_the_given_plan_year():
     _, sql, params = run_query("D1")
     assert "JOIN mdo_approval ON mdo_approval.approval_request_item_id = approval_request_items.id" in sql
-    assert "mdo_approval.igot_cbp_plan_id" in sql.split("FROM")[0]
+    select_part = sql.split("\nFROM")[0]
+    assert select_part.startswith("SELECT mdo_approval.igot_cbp_plan_id, approval_requests.state_center_id")
+    for column in ("state_center_name", "department_id", "department_name", "AS designation_name", "cbp_plan_data"):
+        assert column in select_part
     assert "mdo_approval.plan_year = %(plan_year_1)s" in sql
     assert params["plan_year_1"] == "2026-27"
