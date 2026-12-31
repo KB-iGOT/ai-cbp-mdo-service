@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     
     DEFAULT_RELEVANCY_SCORE: int = 90
 
+    # Version of the marketplace licence acknowledgement wording shown by the
+    # frontend. Keep in sync with cbp-ai-service; bump both when the text changes.
+    MARKETPLACE_ACK_VERSION: str = "V1"
+
     NOTIFICATION_BASE_URL: str = ""
     ENABLE_EMAIL_NOTIFICATION: bool = False
 
