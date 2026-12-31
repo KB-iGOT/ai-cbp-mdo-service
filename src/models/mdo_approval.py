@@ -9,6 +9,8 @@ from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from ..core.database import Base
 from ..schemas.comman import ApprovalStatus, ApprovalItemStatus
+# Imported so the referenced table is registered in Base.metadata
+from .marketplace_acknowledgement import MarketplaceAcknowledgement  # noqa: F401
 
 
 class ApprovalRequestRead(Base):
@@ -144,6 +146,22 @@ class ApprovalRequestItemRead(Base):
     # Reviewer comments and rejection timestamp
     reviewer_comments = Column(Text, nullable=True)
     rejected_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Marketplace acknowledgements (marketplace_acknowledgements.id).
+    # submitter: CBP user at send for approval (set by cbp-ai-service, never changed here).
+    # publisher: MDO user at approve & publish (set by this service).
+    submitter_ack_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("marketplace_acknowledgements.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    publisher_ack_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("marketplace_acknowledgements.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
     # Relationship back to request
     approval_request = relationship("ApprovalRequestRead", back_populates="items")

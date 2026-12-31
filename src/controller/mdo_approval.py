@@ -22,6 +22,7 @@ from ..services.igot_service import (
     get_or_create_user_group,
 )
 from ..services.notification_service import notification_service
+from ..services.marketplace_ack_service import AckActor, mdo_user_actor, record_publish_acks
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -165,6 +166,8 @@ class MDOApprovalController:
         approver_name: str = "",
         approver_id: str = "",
         background_tasks: BackgroundTasks = None,
+        marketplace_acknowledged: bool = False,
+        ack_actor: Optional[AckActor] = None,
     ) -> Tuple[Optional[ApprovalRequestRead], List[dict]]:
         """
         Approve and publish a pending approval request per-item.
@@ -174,6 +177,8 @@ class MDOApprovalController:
 
         Order of operations:
           1. Lock + validate the request is PENDING
+          1b. Marketplace acknowledgement (MDO_PUBLISH): 400 if required and missing,
+              before anything is sent to iGOT; rows are committed with step 3/4
           2. For each item: create + publish plan (with retry)
           3. Persist successful items as APPROVED with their plan_id
           4. Mark the request as APPROVED
@@ -193,6 +198,23 @@ class MDOApprovalController:
             )
 
         org_id = request.department_id if request.department_id else request.state_center_id
+
+        # 1b. Marketplace acknowledgement for the items about to be published, using
+        # their current courses (after the MDO's own add/remove). The CBP user's
+        # acknowledgement (submitter_ack_id) is never changed.
+        pending_items = [i for i in request.items if i.status == ApprovalItemStatus.PENDING]
+        ack_ids = await record_publish_acks(
+            db,
+            actor=ack_actor or mdo_user_actor(mdo_id),
+            approval_request_id=request_id,
+            items=pending_items,
+            acknowledged=marketplace_acknowledged,
+        )
+        for item in pending_items:
+            if item.id in ack_ids:
+                item.publisher_ack_id = ack_ids[item.id]
+        if ack_ids:
+            logger.info(f"Recorded {len(ack_ids)} marketplace acknowledgement(s) for request {request_id} by MDO {mdo_id}")
 
         # 2. Publish per item (only PENDING items)
         item_results: List[dict] = []

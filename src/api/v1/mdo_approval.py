@@ -4,7 +4,7 @@ Allows MDO admins to view, approve, and reject approval requests.
 """
 from typing import Optional
 from uuid import UUID
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import date
 
@@ -12,6 +12,7 @@ from ...core.auth import require_role
 from ...core.database import get_db_session
 from ...core.logger import logger
 from ...controller.mdo_approval import mdo_approval_controller
+from ...services.marketplace_ack_service import mdo_user_actor
 from ...schemas.mdo_approval import (
     ApprovalRequestListItem,
     ApprovalRequestDetail,
@@ -115,6 +116,7 @@ async def get_approval_request_detail(
 async def publish_request(
     body: ApproveRequestBody,
     background_tasks: BackgroundTasks,
+    http_request: Request,
     db: AsyncSession = Depends(get_db_session),
     auth: tuple = Depends(require_role(['MDO_ADMIN','MDO_LEADER'])),
 ):
@@ -122,6 +124,10 @@ async def publish_request(
     Approve and publish all items in an approval request.
     Creates a CBP plan via the external iGOT API and persists the returned igot_cbp_plan_id.
     Generates approval notifications for stakeholders.
+
+    If any designation being published has marketplace (Free/Paid) courses, the MDO
+    user's acknowledgement is required (marketplace_acknowledged=true); otherwise 400
+    MARKETPLACE_ACK_REQUIRED is returned and nothing is published.
     """
     mdo_id, token, approver_name, *_ = auth
     try:
@@ -137,6 +143,8 @@ async def publish_request(
             approver_name=approver_name,
             approver_id=mdo_id,
             background_tasks=background_tasks,
+            marketplace_acknowledged=body.marketplace_acknowledged,
+            ack_actor=mdo_user_actor(mdo_id, http_request),
         )
 
         items_processed = len(item_results)

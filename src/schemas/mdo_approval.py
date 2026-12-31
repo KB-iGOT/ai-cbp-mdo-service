@@ -35,6 +35,11 @@ class ApproveRequestBody(BaseModel):
         description="Financial year of the CBP plan in YYYY-YY format",
         examples=["2026-27"],
     )
+    marketplace_acknowledged: bool = Field(
+        False,
+        description="True when the MDO user ticked the marketplace licence acknowledgement in the pop-up. "
+                    "Required when any designation being published has marketplace (Free/Paid) courses."
+    )
 
     @field_validator('plan_year')
     @classmethod
